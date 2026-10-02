@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rephrase : a paraphraser you can edit line by line</title>
+<style>
+  :root{
+    --paper:#EEF1EC;
+    --panel:#FFFFFF;
+    --ink:#1C2230;
+    --ink-soft:#5B6472;
+    --border:#D7DBD2;
+    --border-soft:#E6E9E1;
+    --accent:#B23A2E;
+    --accent-soft:#F6E3E0;
+    --teal:#2F6F6B;
+    --teal-soft:#DEEBE9;
+    --radius:10px;
+    --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html,body{
+    margin:0;
+    padding:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    min-height:100%;
+  }
+
+  header.topbar{
+    background:var(--ink);
+    color:#F1EFE9;
+    padding:18px 24px 16px;
+  }
+
+  .topbar-head{
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+
+  .topbar-head h1{
+    font-family:var(--serif);
+    font-style:italic;
+    font-weight:400;
+    font-size:28px;
+    margin:0;
+    letter-spacing:0.2px;
+  }
+
+  .topbar-head p{
+    margin:0;
+    font-size:13.5px;
+    color:#B9BFCB;
+    max-width:46ch;
+  }
+
+  .api-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+  }
+
+  .api-row label{
+    font-size:12px;
+    color:#AEB4C0;
+    margin-right:6px;
+  }
+
+  .api-field{
+    display:flex;
+    align-items:center;
+    background:#262E3D;
+    border:1px solid #3A4458;
+    border-radius:8px;
+    padding:0 10px;
+    height:36px;
+  }
+
+  .api-field input,
+  .api-field select{
+    background:transparent;
+    border:none;
+    color:#F1EFE9;
+    font-family:var(--sans);
+    font-size:13.5px;
+    height:34px;
+    outline:none;
+  }
+
+  .api-field select{ cursor:pointer; }
+
+  #modelInput{ width:160px; }
+  #modelInput::placeholder{ color:#7E879A; }
+
+  .api-note{
+    font-size:11.5px;
+    color:#7E879A;
+    margin-top:8px;
+    max-width:70ch;
+  }
+
+  main{
+    max-width:1180px;
+    margin:0 auto;
+    padding:22px 24px 60px;
+  }
+
+  .modes{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:6px;
+  }
+
+  .mode-chip{
+    font-family:var(--sans);
+    font-size:13px;
+    padding:7px 14px;
+    border-radius:999px;
+    border:1px solid var(--border);
+    background:var(--panel);
+    color:var(--ink-soft);
+    cursor:pointer;
+  }
+
+  .mode-chip:hover{ border-color:var(--teal); color:var(--teal); }
+
+  .mode-chip.active{
+    background:var(--ink);
+    border-color:var(--ink);
+    color:#F1EFE9;
+  }
+
+  .mode-caption{
+    font-size:13px;
+    color:var(--ink-soft);
+    margin:4px 0 18px;
+    min-height:18px;
+  }
+
+  .panes{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+  }
+
+  @media (max-width:860px){
+    .panes{ grid-template-columns:1fr; }
+    #modelInput{ width:120px; }
+  }
+
+  .pane{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    display:flex;
+    flex-direction:column;
+    min-height:420px;
+  }
+
+  .pane-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:12px 16px;
+    border-bottom:1px solid var(--border-soft);
+  }
+
+  .pane-head h2{
+    font-family:var(--sans);
+    font-weight:600;
+    font-size:13px;
+    text-transform:none;
+    color:var(--ink-soft);
+    margin:0;
+  }
+
+  .pane-head .count{
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+
+  textarea#inputText{
+    flex:1;
+    border:none;
+    outline:none;
+    resize:none;
+    padding:16px;
+    font-family:var(--serif);
+    font-size:16.5px;
+    line-height:1.6;
+    color:var(--ink);
+    background:transparent;
+  }
+
+  .output-body{
+    flex:1;
+    padding:16px;
+    font-family:var(--serif);
+    font-size:16.5px;
+    line-height:1.85;
+    color:var(--ink);
+    overflow-y:auto;
+  }
+
+  .output-body .placeholder{
+    font-family:var(--sans);
+    font-size:13.5px;
+    color:var(--ink-soft);
+    line-height:1.6;
+    max-width:40ch;
+  }
+
+  .sentence{ position:relative; }
+
+  .sentence.just-updated{
+    background:var(--teal-soft);
+    border-radius:4px;
+    transition:background 1.4s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .sentence.just-updated{ transition:none; }
+  }
+
+  .word{
+    cursor:pointer;
+    border-bottom:1px dashed transparent;
+  }
+
+  .word:hover{
+    border-bottom-color:var(--accent);
+    background:var(--accent-soft);
+    border-radius:3px;
+  }
+
+  .word.edited{
+    color:var(--accent);
+  }
+
+  .word:focus-visible,
+  .sentence-btn:focus-visible,
+  .mode-chip:focus-visible,
+  button:focus-visible,
+  .popover-option:focus-visible{
+    outline:2px solid var(--teal);
+    outline-offset:2px;
+  }
+
+  .sentence-btn{
+    font-family:var(--sans);
+    font-size:11px;
+    border:none;
+    background:none;
+    color:var(--teal);
+    cursor:pointer;
+    opacity:0.35;
+    padding:0 2px;
+    vertical-align:middle;
+  }
+
+  .sentence:hover .sentence-btn,
+  .sentence-btn:focus-visible{ opacity:1; }
+
+  .pane-foot{
+    display:flex;
+    gap:8px;
+    padding:12px 16px;
+    border-top:1px solid var(--border-soft);
+  }
+
+  button.btn{
+    font-family:var(--sans);
+    font-size:13.5px;
+    padding:9px 16px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:var(--panel);
+    color:var(--ink);
+    cursor:pointer;
+  }
+
+  button.btn:hover{ border-color:var(--ink); }
+
+  button.btn.primary{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+  }
+
+  button.btn.primary:hover{ background:#9A3024; border-color:#9A3024; }
+
+  button.btn:disabled{
+    opacity:0.5;
+    cursor:not-allowed;
+  }
+
+  .toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:12px;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+
+  .banner{
+    display:none;
+    font-size:13.5px;
+    padding:10px 14px;
+    border-radius:8px;
+    margin-bottom:14px;
+  }
+
+  .banner.show{ display:block; }
+
+  .banner.error{
+    background:var(--accent-soft);
+    color:#7A2A20;
+    border:1px solid #E6B9B2;
+  }
+
+  .banner.info{
+    background:var(--teal-soft);
+    color:#1E4C49;
+    border:1px solid #B9D8D5;
+  }
+
+  .popover{
+    position:fixed;
+    z-index:50;
+    display:none;
+    flex-direction:column;
+    background:var(--ink);
+    color:#F1EFE9;
+    border-radius:8px;
+    padding:6px;
+    min-width:160px;
+    max-width:320px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.25);
+  }
+
+  .popover.visible{ display:flex; }
+
+  .popover-option{
+    text-align:left;
+    background:none;
+    border:none;
+    color:#F1EFE9;
+    font-family:var(--sans);
+    font-size:13.5px;
+    padding:8px 10px;
+    border-radius:5px;
+    cursor:pointer;
+    white-space:normal;
+  }
+
+  .popover-option:hover{ background:#2E3747; }
+
+  .popover-status{
+    font-family:var(--sans);
+    font-size:13px;
+    color:#C7CCD6;
+    padding:8px 10px;
+  }
+
+  .popover-status.error{ color:#F2B6AE; }
+
+  footer{
+    max-width:1180px;
+    margin:0 auto;
+    padding:0 24px 40px;
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-head">
+    <h1>Rephrase</h1>
+    <p>Paraphrase a passage, then rewrite any single word or sentence on its own.</p>
+  </div>
+
+  <div class="api-row">
+    <div class="api-field">
+      <label for="providerSelect">Provider</label>
+      <select id="providerSelect">
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="openai">OpenAI</option>
+        <option value="gemini">Google (Gemini)</option>
+        <option value="local">Local (Ollama / LM Studio)</option>
+      </select>
+    </div>
+    <div class="api-field">
+      <label for="modelInput">Model</label>
+      <input id="modelInput" type="text" placeholder="" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+  <p class="api-note">Set your provider key in API_CONFIG in this file. Anyone who can access this page can inspect and use those keys. Only share access with people you trust.</p>
+</header>
+
+<main>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="modes" id="modeChips"></div>
+  <p class="mode-caption" id="modeCaption"></p>
+
+  <div class="panes">
+    <div class="pane">
+      <div class="pane-head">
+        <h2>Original</h2>
+        <span class="count" id="inputCount">0 words</span>
+      </div>
+      <textarea id="inputText" placeholder="Paste or type the text you want to paraphrase…"></textarea>
+      <div class="pane-foot">
+        <button class="btn primary" id="paraphraseBtn" type="button">Paraphrase</button>
+        <button class="btn" id="clearBtn" type="button">Clear</button>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-head">
+        <h2>Rewritten</h2>
+        <span class="count" id="outputCount">0 words</span>
+      </div>
+      <div class="output-body" id="outputBody">
+        <p class="placeholder">Your paraphrase will appear here. Click any word for alternatives, or the ⟳ beside a sentence to rewrite the whole line.</p>
+      </div>
+      <div class="pane-foot">
+        <button class="btn" id="undoBtn" type="button">Undo last change</button>
+        <button class="btn" id="copyBtn" type="button">Copy</button>
+        <button class="btn" id="downloadBtn" type="button">Download .txt</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Runs on your local network. Text is forwarded by the host to the configured model provider and is not stored by this app.
+</footer>
+
+<div class="popover" id="popover"></div>
+
+<script>
+(function(){
+
+  const MODES = [
+    { key:'standard', label:'Standard', caption:'Standard : a clear, balanced rewrite that keeps the original tone.', instruction:'Paraphrase the text clearly while preserving the original meaning and tone.' },
+    { key:'fluency', label:'Fluency', caption:'Fluency : smooths out awkward phrasing and improves readability.', instruction:'Paraphrase to improve fluency and readability, correcting awkward or clunky phrasing.' },
+    { key:'natural', label:'Natural', caption:'Natural : reads the way a fluent speaker would actually say it.', instruction:'Paraphrase so it reads naturally and conversationally, as a fluent speaker would write it.' },
+    { key:'formal', label:'Formal', caption:'Formal : a professional register suited to business writing.', instruction:'Paraphrase in a formal, professional register suitable for business communication.' },
+    { key:'academic', label:'Academic', caption:'Academic : precise, objective language suited to a research paper.', instruction:'Paraphrase in a scholarly academic tone: precise, objective, and suitable for a research paper.' },
+    { key:'simple', label:'Simple', caption:'Simple : plain words and short sentences for a general audience.', instruction:'Paraphrase using simple, plain language and shorter sentences for a general audience.' },
+    { key:'creative', label:'Creative', caption:'Creative : vivid language and varied sentence rhythm.', instruction:'Paraphrase with creative, vivid language and varied sentence structure.' },
+    { key:'shorten', label:'Shorten', caption:'Shorten : the same meaning, noticeably fewer words.', instruction:'Paraphrase to make the text noticeably more concise, cutting redundant words while preserving every idea.' },
+    { key:'expand', label:'Expand', caption:'Expand : adds detail and explanation to the original.', instruction:'Paraphrase to expand the text with more detail and explanation while preserving the original meaning.' }
+  ];
+
+  const MODEL_DEFAULTS = {
+    gemini: 'gemini-3.5-flash-lite',
+    anthropic: 'claude-sonnet-4-6',
+    openai: 'gpt-4o-mini',
+    local: 'llama3'
+  };
+
+  const API_CONFIG = {
+    defaultProvider: 'gemini',
+    apiKeys: {
+      anthropic: 'PASTE_ANTHROPIC_KEY_HERE',
+      openai: 'PASTE_OPENAI_KEY_HERE',
+      gemini: 'AIzaSyDFgZzeSkceYRHyZna3_bkHeBi4OPlBtV8'
+    }
+  };
+
+  const state = {
+    sentences: [],
+    history: [],
+    mode: 'standard'
+  };
+
+  const providerSelect = document.getElementById('providerSelect');
+  const modelInput = document.getElementById('modelInput');
+  const modeChipsEl = document.getElementById('modeChips');
+  const modeCaptionEl = document.getElementById('modeCaption');
+  const inputEl = document.getElementById('inputText');
+  const inputCountEl = document.getElementById('inputCount');
+  const outputCountEl = document.getElementById('outputCount');
+  const outputEl = document.getElementById('outputBody');
+  const paraphraseBtn = document.getElementById('paraphraseBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const bannerEl = document.getElementById('banner');
+  const popoverEl = document.getElementById('popover');
+
+  let activeTrigger = null;
+
+  // ---------- mode chips ----------
+
+  MODES.forEach(mode => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'mode-chip' + (mode.key === state.mode ? ' active' : '');
+    chip.textContent = mode.label;
+    chip.dataset.key = mode.key;
+    chip.addEventListener('click', () => {
+      state.mode = mode.key;
+      document.querySelectorAll('.mode-chip').forEach(c => c.classList.toggle('active', c.dataset.key === mode.key));
+      updateModeCaption();
+    });
+    modeChipsEl.appendChild(chip);
+  });
+
+  function updateModeCaption(){
+    const mode = MODES.find(m => m.key === state.mode);
+    modeCaptionEl.textContent = mode ? mode.caption : '';
+  }
+  updateModeCaption();
+
+  // ---------- API key persistence ----------
+
+  function updateProviderFields(){
+    const provider = providerSelect.value;
+    modelInput.placeholder = (MODEL_DEFAULTS[provider] || '') + ' (default)';
+  }
+
+  function syncStorage(){
+    try {
+      localStorage.setItem('rephrase_model', modelInput.value);
+    } catch (e) { /* localStorage unavailable; ignore */ }
+  }
+
+  providerSelect.addEventListener('change', updateProviderFields);
+  modelInput.addEventListener('input', syncStorage);
+
+  (function restoreSaved(){
+    try {
+      modelInput.value = localStorage.getItem('rephrase_model') || '';
+      localStorage.removeItem('rephrase_apikey');
+      localStorage.removeItem('rephrase_provider');
+    } catch (e) { /* localStorage unavailable; ignore */ }
+    providerSelect.value = API_CONFIG.defaultProvider;
+    updateProviderFields();
+  })();
+
+  // ---------- banner ----------
+
+  function showBanner(message, isError){
+    bannerEl.textContent = message;
+    bannerEl.className = 'banner show ' + (isError ? 'error' : 'info');
+  }
+
+  function hideBanner(){
+    bannerEl.className = 'banner';
+    bannerEl.textContent = '';
+  }
+
+  // ---------- word count ----------
+
+  function countWords(text){
+    const trimmed = text.trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).length;
+  }
+
+  inputEl.addEventListener('input', () => {
+    inputCountEl.textContent = countWords(inputEl.value) + ' words';
+  });
+
+  function getOutputPlainText(){
+    return state.sentences.join(' ');
+  }
+
+  function updateOutputCount(){
+    outputCountEl.textContent = countWords(getOutputPlainText()) + ' words';
+  }
+
+  // ---------- LLM call ----------
+
+  async function callLLM(systemPrompt, userPrompt){
+    const provider = providerSelect.value;
+    const model = modelInput.value.trim() || MODEL_DEFAULTS[provider];
+    const apiKey = API_CONFIG.apiKeys[provider] || '';
+    if (provider !== 'local' && apiKey.startsWith('PASTE_')){
+      throw new Error('Set the ' + provider + ' API key in API_CONFIG near the top of the script.');
+    }
+    let response;
+    try {
+      response = await fetch('/api/llm', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider, apiKey, model, systemPrompt, userPrompt })
+      });
+    } catch (err){
+      throw new Error('Could not reach the local Rephrase host. Open this page through the Node server.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'The local Rephrase host returned an error.');
+    return (data.text || '').trim();
+  }
+
+  // ---------- tokenizing & rendering ----------
+
+  function tokenize(sentence){
+    const matches = sentence.match(/[A-Za-z0-9'\u2019-]+|[^A-Za-z0-9'\u2019-]+/g) || [sentence];
+    return matches.map(m => ({
+      type: /[A-Za-z0-9]/.test(m) ? 'word' : 'other',
+      text: m
+    }));
+  }
+
+  function renderOutput(){
+    outputEl.innerHTML = '';
+
+    if (!state.sentences.length){
+      const p = document.createElement('p');
+      p.className = 'placeholder';
+      p.textContent = 'Your paraphrase will appear here. Click any word for alternatives, or the ⟳ beside a sentence to rewrite the whole line.';
+      outputEl.appendChild(p);
+      updateOutputCount();
+      return;
+    }
+
+    state.sentences.forEach((sentence, sIdx) => {
+      const sentWrap = document.createElement('span');
+      sentWrap.className = 'sentence';
+      sentWrap.dataset.idx = String(sIdx);
+
+      const tokens = tokenize(sentence);
+      tokens.forEach((tok, tIdx) => {
+        if (tok.type === 'word'){
+          const wordSpan = document.createElement('span');
+          wordSpan.className = 'word';
+          wordSpan.textContent = tok.text;
+          wordSpan.tabIndex = 0;
+          wordSpan.setAttribute('role', 'button');
+          wordSpan.dataset.sentence = String(sIdx);
+          wordSpan.dataset.word = String(tIdx);
+          wordSpan.addEventListener('click', onWordClick);
+          wordSpan.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' '){
+              e.preventDefault();
+              onWordClick(e);
+            }
+          });
+          sentWrap.appendChild(wordSpan);
+        } else {
+          sentWrap.appendChild(document.createTextNode(tok.text));
+        }
+      });
+
+      const rewriteBtn = document.createElement('button');
+      rewriteBtn.type = 'button';
+      rewriteBtn.className = 'sentence-btn';
+      rewriteBtn.title = 'Rewrite this sentence';
+      rewriteBtn.setAttribute('aria-label', 'Rewrite this sentence');
+      rewriteBtn.textContent = '⟳';
+      rewriteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onSentenceRewrite(sIdx, rewriteBtn);
+      });
+      sentWrap.appendChild(rewriteBtn);
+      sentWrap.appendChild(document.createTextNode(' '));
+
+      outputEl.appendChild(sentWrap);
+    });
+
+    updateOutputCount();
+  }
+
+  function flashSentence(sIdx){
+    const el = outputEl.querySelector('.sentence[data-idx="' + sIdx + '"]');
+    if (!el) return;
+    el.classList.add('just-updated');
+    setTimeout(() => el.classList.remove('just-updated'), 1400);
+  }
+
+  function pushHistory(){
+    state.history.push(state.sentences.slice());
+    if (state.history.length > 50) state.history.shift();
+  }
+
+  // ---------- popover ----------
+
+  function positionPopover(trigger){
+    const rect = trigger.getBoundingClientRect();
+    popoverEl.style.left = '0px';
+    popoverEl.style.top = '0px';
+    popoverEl.classList.add('visible');
+    const popRect = popoverEl.getBoundingClientRect();
+
+    let left = rect.left;
+    const maxLeft = document.documentElement.clientWidth - popRect.width - 12;
+    if (left > maxLeft) left = Math.max(12, maxLeft);
+    if (left < 12) left = 12;
+
+    let top = rect.bottom + 6;
+    const maxTop = window.innerHeight - popRect.height - 12;
+    if (top > maxTop) top = Math.max(12, rect.top - popRect.height - 6);
+
+    popoverEl.style.left = left + 'px';
+    popoverEl.style.top = top + 'px';
+  }
+
+  function showPopoverStatus(trigger, message, isError){
+    activeTrigger = trigger;
+    popoverEl.innerHTML = '';
+    const div = document.createElement('div');
+    div.className = 'popover-status' + (isError ? ' error' : '');
+    div.textContent = message;
+    popoverEl.appendChild(div);
+    positionPopover(trigger);
+  }
+
+  function showPopoverOptions(trigger, options, onPick, emptyMessage){
+    activeTrigger = trigger;
+    popoverEl.innerHTML = '';
+    if (!options.length){
+      const div = document.createElement('div');
+      div.className = 'popover-status';
+      div.textContent = emptyMessage || 'No suggestions came back.';
+      popoverEl.appendChild(div);
+      positionPopover(trigger);
+      return;
+    }
+    options.forEach(opt => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'popover-option';
+      b.textContent = opt;
+      b.addEventListener('click', () => onPick(opt));
+      popoverEl.appendChild(b);
+    });
+    positionPopover(trigger);
+  }
+
+  function hidePopover(){
+    popoverEl.classList.remove('visible');
+    popoverEl.innerHTML = '';
+    activeTrigger = null;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!popoverEl.classList.contains('visible')) return;
+    if (popoverEl.contains(e.target) || e.target === activeTrigger) return;
+    hidePopover();
+  });
+
+  // ---------- word alternatives ----------
+
+  async function onWordClick(e){
+    const span = e.currentTarget;
+    const sIdx = Number(span.dataset.sentence);
+    const word = span.textContent;
+    const sentenceText = state.sentences[sIdx];
+
+    showPopoverStatus(span, 'Finding alternatives…', false);
+
+    try {
+      const sys = 'You provide concise word replacement suggestions for a writing tool. Respond with ONLY a comma-separated list of 6 alternative words or short phrases, no numbering, no explanation, no surrounding quotes.';
+      const usr = 'Sentence: "' + sentenceText + '"\nWord to replace: "' + word + '"\nSuggest 6 alternative words or short phrases that could replace "' + word + '" in this sentence, keeping the meaning and fitting the grammar naturally.';
+      const resp = await callLLM(sys, usr);
+      const options = resp.split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
+      showPopoverOptions(span, options, (choice) => {
+        replaceWord(sIdx, span, choice);
+        hidePopover();
+      }, 'No alternatives came back : try again.');
+    } catch (err){
+      showPopoverStatus(span, err.message, true);
+    }
+  }
+
+  function replaceWord(sIdx, span, newWord){
+    pushHistory();
+    const wIdx = Number(span.dataset.word);
+    const tokens = tokenize(state.sentences[sIdx]);
+    let replacement = newWord;
+    const original = tokens[wIdx] ? tokens[wIdx].text : '';
+    if (original && /[A-Za-z]/.test(original[0]) && original[0] === original[0].toUpperCase()){
+      replacement = replacement.charAt(0).toUpperCase() + replacement.slice(1);
+    }
+    tokens[wIdx] = { type: 'word', text: replacement };
+    state.sentences[sIdx] = tokens.map(t => t.text).join('');
+    renderOutput();
+    flashSentence(sIdx);
+  }
+
+  // ---------- sentence rewrite ----------
+
+  async function onSentenceRewrite(sIdx, btn){
+    const sentenceText = state.sentences[sIdx];
+    const mode = MODES.find(m => m.key === state.mode);
+
+    showPopoverStatus(btn, 'Rewriting sentence…', false);
+
+    try {
+      const sys = 'You rewrite a single sentence for a writing tool. Respond with ONLY 3 alternative versions of the sentence, one per line, no numbering, no explanation, no surrounding quotes.';
+      const usr = 'Rewrite this sentence in 3 different ways, keeping the same meaning, in a ' + (mode ? mode.label.toLowerCase() : 'standard') + ' style:\n"' + sentenceText + '"';
+      const resp = await callLLM(sys, usr);
+      const options = resp.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3);
+      showPopoverOptions(btn, options, (choice) => {
+        pushHistory();
+        state.sentences[sIdx] = choice;
+        renderOutput();
+        flashSentence(sIdx);
+        hidePopover();
+      }, 'No rewrite came back : try again.');
+    } catch (err){
+      showPopoverStatus(btn, err.message, true);
+    }
+  }
+
+  // ---------- full paraphrase ----------
+
+  async function onParaphraseClick(){
+    const text = inputEl.value.trim();
+    if (!text){
+      showBanner('Paste or type some text first.', true);
+      return;
+    }
+    hideBanner();
+    paraphraseBtn.disabled = true;
+    paraphraseBtn.textContent = 'Rephrasing…';
+
+    try {
+      const mode = MODES.find(m => m.key === state.mode) || MODES[0];
+      const sys = "You are a precise paraphrasing engine embedded in a writing tool. Rewrite the user's text following the instruction given. Output ONLY the rewritten text as plain sentences, one sentence per line, no numbering, no bullets, no surrounding quotes, no commentary.";
+      const usr = mode.instruction + '\n\nText to rewrite:\n"""\n' + text + '\n"""';
+      const resp = await callLLM(sys, usr);
+      const sentences = resp.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!sentences.length){
+        showBanner('The response came back empty : try again.', true);
+      } else {
+        state.history = [];
+        state.sentences = sentences;
+        renderOutput();
+      }
+    } catch (err){
+      showBanner(err.message, true);
+    } finally {
+      paraphraseBtn.disabled = false;
+      paraphraseBtn.textContent = 'Paraphrase';
+    }
+  }
+
+  paraphraseBtn.addEventListener('click', onParaphraseClick);
+
+  clearBtn.addEventListener('click', () => {
+    inputEl.value = '';
+    inputCountEl.textContent = '0 words';
+    state.sentences = [];
+    state.history = [];
+    hideBanner();
+    renderOutput();
+  });
+
+  undoBtn.addEventListener('click', () => {
+    if (!state.history.length){
+      showBanner('Nothing to undo yet.', false);
+      return;
+    }
+    state.sentences = state.history.pop();
+    renderOutput();
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    const text = getOutputPlainText();
+    if (!text){
+      showBanner('There is nothing to copy yet.', true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showBanner('Copied to clipboard.', false);
+    } catch (e){
+      showBanner('Could not copy automatically : select the text and copy it manually.', true);
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    const text = getOutputPlainText();
+    if (!text){
+      showBanner('There is nothing to download yet.', true);
+      return;
+    }
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rephrased.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  renderOutput();
+
+  if (window.location.protocol === 'file:'){
+    showBanner(
+      'Open this page through the Rephrase host, not as a file. Start the host with "node server.js", ' +
+      'then open http://localhost:8000/ or the host computer\'s local network address.',
+      true
+    );
+  }
+
+})();
+</script>
+
+</body>
+</html>
