@@ -16,7 +16,7 @@ const configuredProvider = process.env.REPHRASE_PROVIDER || 'anthropic';
 const DEFAULT_PROVIDER = PROVIDERS.has(configuredProvider) ? configuredProvider : 'anthropic';
 const DEFAULT_MODEL = process.env.REPHRASE_MODEL || DEFAULTS[DEFAULT_PROVIDER];
 const API_KEY = process.env.REPHRASE_API_KEY || '';
-const HTML_PATH = path.join(__dirname, 'rephrase.html');
+const HTML_PATH = path.join(__dirname, 'index.html');
 const MAX_BODY_BYTES = 1024 * 1024;
 
 function sendJson(response, status, data){
@@ -160,6 +160,6 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log('Rephrase listening on http://' + HOST + ':' + PORT);
+  console.log('Rephrase listening on http://' + HOST + ':' + server.address().port);
   console.log('Default provider: ' + DEFAULT_PROVIDER + ' (' + DEFAULT_MODEL + ')');
 });
